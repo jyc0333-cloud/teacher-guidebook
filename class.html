@@ -89,7 +89,7 @@ const icon = i => `<span class="ic" style="background:var(--${COL[i]})">${ICON[i
 const KEY = 'guidebook-v1';
 const STAGES = [
  { t:'숨겨진 장점', q:'정현쌤의 숨겨진 장점은 무엇인가요?', p:'예) 막혔을 때 힌트를 단계별로 주신다' },
- { t:'호감도 올리는 법', q:'어떻게 하면 선생님이 기뻐하시나요?', p:'예) 에러가 나도 먼저 스스로 찾아보기' },
+ { t:'호감도 올리는 법', q:'어떻게 하면 선생님이 기뻐하시나요?', p:'예) 일찍 과제를 마치면 친구들을 도와주기!' },
  { t:'사용 시 주의사항', q:'수업 때 이것만은 조심하세요!', p:'예) 설명하실 때 게임 창 띄우지 않기' },
  { t:'수업·평가 생존 팁', q:'수업과 수행평가를 잘 넘기는 비법은?', p:'예) 작품은 수시로 저장하기' },
  { t:'기억에 남는 수업', q:'가장 기억에 남는 수업과 그 이유는?', p:'예) 친구들과 게임을 만든 날' },
@@ -100,6 +100,8 @@ const SAMPLE = [
  ['20203','예시 학생3','토끼는 깡총',['수업 자료가 귀엽다. 픽셀 그림이 계속 나온다.','인사만 잘해도 호감도가 오른다.','“아까 설명했는데요”를 듣고 싶지 않으면 설명을 듣자.','리스트랑 함수는 직접 만들어 봐야 이해된다. 눈으로만 보면 까먹는다.','바다거북스프 추리한 수업. 질문하는 게 이렇게 재밌는 줄 몰랐다.','정보 시간은 졸릴 틈이 없으니까 기대해도 좋아!']]];
 let D;
 const LIVE = location.hostname.endsWith('.github.io') || location.hostname === 'localhost', APP = 'class', WORD = '학번', FB = { apiKey:"AIzaSyAH-nT6w4gH5rb0CxdjwuH1EbcG_V_j7DY", authDomain:"teacher-guidebook.firebaseapp.com", databaseURL:"https://teacher-guidebook-default-rtdb.asia-southeast1.firebasedatabase.app", projectId:"teacher-guidebook", appId:"1:222352227972:web:d87ca6862eff2236728cd1" };
+// 서버에 저장된 예전 예시를 새 예시로 바꿔 보여 준다
+const EX = { '예) 에러가 나도 먼저 스스로 찾아보기':'예) 일찍 과제를 마치면 친구들을 도와주기!' }, fixEx = c => { Object.values(c.stages).forEach(L => L.forEach(s => { if (EX[s.p]) s.p = EX[s.p]; })); return c; };
 const seed = () => { const d = { cfg:{ season:2026, open:true, demo:true, boss:{ name:'정현쌤', job:'정보 선생님', place:'컴퓨터실', skill:'친절한데 T처럼 말하기', line:'“저장했니?”' }, stages:{ 2026:STAGES } }, priv:{ 2026:{} }, st:{ 2026:{} }, pub:{ 2026:{} } };
  SAMPLE.forEach(([sid, n, k, a], j) => { d.priv[2026][sid] = { n, k, a, t:Date.now() - j * 6e4 }; const s = d.st[2026][sid] = { w:id() }; if (j < 2) a.forEach((x, i) => { const p = id(); s[i] = { v:'ok', x, m:[], p }; d.pub[2026][p] = { s:i, k, x, m:[], w:s.w, t:j * 10 + i }; }); });
  return d; };
@@ -109,8 +111,8 @@ const Net = { at:0, base:{}, chain:Promise.resolve(),
  sdk() { return this.p = this.p || (async () => { const load = f => new Promise((ok, no) => { const s = document.createElement('script'); s.src = `https://www.gstatic.com/firebasejs/10.12.5/firebase-${f}-compat.js`; s.onload = ok; s.onerror = no; document.head.append(s); }); await load('app'); await load('auth'); firebase.initializeApp(FB); await new Promise(r => { const off = firebase.auth().onAuthStateChanged(() => { off(); r(); }); }); })().catch(e => { this.p = null; throw e; }); },
  get user() { return window.firebase && firebase.apps.length ? firebase.auth().currentUser : null; },
  async req(path, o) { const q = this.user ? '?auth=' + await this.user.getIdToken() : '', r = await fetch(`${FB.databaseURL}/${APP}${path && '/' + path}.json${q}`, o); if (r.status === 401 || r.status === 403) throw Object.assign(new Error('denied'), { denied:true }); if (!r.ok) throw new Error('net'); return r.json(); },
- async pull() { const [c, p] = await Promise.all([this.req('cfg'), this.req('pub')]); this.at = Date.now(); const was = JSON.stringify([D.cfg, D.pub]); if (c) { D.cfg = c; this.has = true; } D.pub = p || {}; this.mark(); return was !== JSON.stringify([D.cfg, D.pub]); },
- async full() { const [c, v, s, p] = await Promise.all(['cfg', 'priv', 'st', 'pub'].map(k => this.req(k))); if (c) D.cfg = c; D.priv = v || {}; D.st = s || {}; D.pub = p || {}; this.at = Date.now(); this.mark(); if (!c) { this.base = {}; await this.push(); } this.full.ok = true; },
+ async pull() { const [c, p] = await Promise.all([this.req('cfg'), this.req('pub')]); this.at = Date.now(); const was = JSON.stringify([D.cfg, D.pub]); if (c) { D.cfg = fixEx(c); this.has = true; } D.pub = p || {}; this.mark(); return was !== JSON.stringify([D.cfg, D.pub]); },
+ async full() { const [c, v, s, p] = await Promise.all(['cfg', 'priv', 'st', 'pub'].map(k => this.req(k))); if (c) D.cfg = fixEx(c); D.priv = v || {}; D.st = s || {}; D.pub = p || {}; this.at = Date.now(); this.mark(); if (!c) { this.base = {}; await this.push(); } this.full.ok = true; },
  flat() { const o = { cfg:JSON.stringify(D.cfg) }; ['priv', 'st', 'pub'].forEach(k => Object.entries(D[k]).forEach(([y, m]) => Object.entries(m).forEach(([i, v]) => o[`${k}/${y}/${i}`] = JSON.stringify(v)))); return o; },
  mark() { this.base = this.flat(); },
  push() { return this.chain = this.chain.catch(() => {}).then(async () => { const n = this.flat(), b = this.base, d = {}; for (const k in n) if (n[k] !== b[k]) d[k] = JSON.parse(n[k]); for (const k in b) if (!(k in n)) { d[k] = null; if (k.startsWith('priv/')) { d[k.replace('priv', 'pw')] = null; d[k.replace('priv', 'key')] = null; } } if (!Object.keys(d).length) return; await this.req('', { method:'PATCH', body:JSON.stringify(d) }); this.base = n; }); } };
